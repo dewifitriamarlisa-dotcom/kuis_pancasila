@@ -1,0 +1,2019 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arena Kuis Pancasila — Quiz Show Interaktif</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #1e1b4b;
+      color: #0f172a;
+      overflow-x: hidden;
+      user-select: none;
+    }
+    .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    /* Latar belakang pola dinamis ala Quiz Show */
+    .quiz-bg {
+      background-color: #2e1065;
+      background-image:
+        radial-gradient(at 15% 15%, rgba(236, 72, 153, 0.35) 0px, transparent 50%),
+        radial-gradient(at 85% 20%, rgba(59, 130, 246, 0.38) 0px, transparent 50%),
+        radial-gradient(at 50% 85%, rgba(245, 158, 11, 0.28) 0px, transparent 55%);
+    }
+    /* Tombol 3D Arcade / Quiz Show */
+    .btn-3d {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+    .btn-3d:not(:disabled):active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3) !important;
+    }
+    .btn-3d:not(:disabled):hover {
+      filter: brightness(1.05);
+      transform: translateY(-2px);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.88) translateY(16px); }
+      70% { transform: scale(1.02) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes shakeWrong {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .anim-pop {
+      animation: popIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .anim-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+    .anim-shake {
+      animation: shakeWrong 0.4s ease;
+    }
+    /* Flip Card Materi */
+    .perspective { perspective: 1000px; }
+    .flip-box {
+      transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-box.flipped { transform: rotateY(180deg); }
+    .flip-side { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .flip-back { transform: rotateY(180deg); }
+
+    textarea, input {
+      user-select: text;
+    }
+  </style>
+</head>
+<body class="quiz-bg min-h-screen flex flex-col relative">
+
+  <!-- Canvas Konfeti untuk Selebrasi -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Modal Dialog Kustom (Pengganti alert & confirm) -->
+  <div id="customDialog" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border-4 border-amber-400 anim-pop space-y-5">
+      <div class="flex items-center gap-4">
+        <div id="dlgIcon" class="w-14 h-14 rounded-2xl bg-amber-100 text-3xl flex items-center justify-center shrink-0">
+          ⚡
+        </div>
+        <div>
+          <h3 id="dlgTitle" class="font-display text-xl font-bold text-slate-900">Judul</h3>
+          <p id="dlgBody" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">Isi pesan.</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-3">
+        <button id="dlgCancelBtn" type="button" class="px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          Batal
+        </button>
+        <button id="dlgOkBtn" type="button" class="btn-3d px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-violet-600 text-white shadow-[0_4px_0_#4c1d95]">
+          Oke, Siap!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Bar Quiz Show -->
+  <header class="w-full px-4 sm:px-6 pt-4 pb-2 z-20">
+    <div class="max-w-5xl mx-auto bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 text-white shadow-lg">
+      <div class="flex items-center gap-2.5">
+        <span class="bg-amber-400 text-slate-950 font-display font-bold text-xs sm:text-sm px-3 py-1 rounded-xl shadow-sm">
+          PANCASILA ARENA
+        </span>
+        <span class="hidden md:inline text-xs font-semibold text-purple-200">
+          Filsafat &amp; Sistem Etika
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="audioBtn" type="button" onclick="toggleSound()"
+          class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl text-xs font-bold transition">
+          🔊 SFX
+        </button>
+
+        <div id="hudPanel" class="hidden flex items-center gap-2 sm:gap-3">
+          <div id="streakPill" class="hidden sm:flex items-center gap-1 bg-gradient-to-r from-orange-500 to-amber-400 text-slate-950 px-3 py-1 rounded-xl font-display font-bold text-xs shadow">
+            🔥 <span id="streakNum">0</span>x
+          </div>
+          <div class="bg-emerald-400 text-slate-950 px-3 py-1 rounded-xl font-display font-bold text-xs sm:text-sm shadow">
+            ⭐ <span id="scoreNum">0</span>
+          </div>
+          <div id="timerPill" class="bg-rose-500 text-white px-3 py-1 rounded-xl font-display font-bold text-xs sm:text-sm shadow">
+            ⏱️ <span id="timerNum">20:00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Kontainer Utama -->
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 flex-grow flex flex-col justify-center">
+
+    <!-- ===================================================================== -->
+    <!-- LAYAR 1: LOBBY MASUK ARENA (TANPA GAMBAR ILUSTRASI, PILIH AVATAR)     -->
+    <!-- ===================================================================== -->
+    <section id="viewLobby" class="anim-pop max-w-2xl mx-auto w-full">
+      <div class="bg-white rounded-[2rem] p-6 sm:p-9 shadow-2xl border-4 border-amber-400 space-y-6">
+        <div class="text-center space-y-2">
+          <div class="inline-flex items-center gap-2 bg-violet-100 text-violet-800 font-bold text-xs px-3.5 py-1 rounded-full">
+            <span>🎮</span>
+            <span>QUIZ SHOW INTERAKTIF • 20 TANTANGAN + LIVE LEADERBOARD</span>
+          </div>
+          <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+            Kuis Pancasila: Filsafat &amp; Sistem Etika
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+            Kumpulkan poin kecepatan, pantau peringkat <em>Live Arena</em> Anda, aktifkan <em>Power-Up</em>, dan taklukkan 18 soal interaktif + 2 kasus refleksi!
+          </p>
+        </div>
+
+        <!-- Pilih Avatar Pemain -->
+        <div class="space-y-2">
+          <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 text-center">
+            Pilih Karakter Pemain Anda
+          </label>
+          <div id="avatarPicker" class="flex justify-center gap-2.5 sm:gap-3 flex-wrap">
+            <!-- Diisi otomatis oleh JS -->
+          </div>
+        </div>
+
+        <!-- Form Identitas -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="inpNama" class="block text-xs font-extrabold text-slate-700 mb-1">
+              Nama Lengkap <span class="text-rose-600">*</span>
+            </label>
+            <input type="text" id="inpNama" placeholder="Masukkan nama Anda..." autocomplete="off"
+              class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 text-sm font-bold focus:outline-none focus:border-violet-600 transition">
+          </div>
+          <div>
+            <label for="inpNim" class="block text-xs font-extrabold text-slate-700 mb-1">
+              NIM <span class="text-rose-600">*</span>
+            </label>
+            <input type="text" id="inpNim" placeholder="Masukkan NIM..." autocomplete="off"
+              class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 text-sm font-bold focus:outline-none focus:border-violet-600 transition">
+          </div>
+        </div>
+
+        <!-- Info Singkat Aturan -->
+        <div class="grid grid-cols-3 gap-2.5 text-center">
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3">
+            <div class="font-display text-lg sm:text-xl font-bold text-sky-700">18 + 2</div>
+            <div class="text-[11px] font-bold text-sky-900/70">Objektif &amp; Esai</div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+            <div class="font-display text-lg sm:text-xl font-bold text-amber-600">Live Rank</div>
+            <div class="text-[11px] font-bold text-amber-900/70">Klasemen Kelas</div>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+            <div class="font-display text-lg sm:text-xl font-bold text-emerald-700">100 Poin</div>
+            <div class="text-[11px] font-bold text-emerald-900/70">Skor Maksimal</div>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi -->
+        <div class="flex flex-col sm:flex-row gap-3 pt-1">
+          <button type="button" onclick="openStudyCards()"
+            class="btn-3d flex-1 bg-sky-500 text-white font-display font-bold py-3.5 px-5 rounded-2xl text-sm sm:text-base shadow-[0_5px_0_#0369a1] flex items-center justify-center gap-2">
+            <span>🃏</span>
+            <span>KARTU MATERI (8 KARTU)</span>
+          </button>
+          <button type="button" onclick="launchGame()"
+            class="btn-3d flex-[1.4] bg-gradient-to-r from-rose-500 to-pink-600 text-white font-display font-bold py-3.5 px-6 rounded-2xl text-sm sm:text-base shadow-[0_5px_0_#9f1239] flex items-center justify-center gap-2">
+            <span>🚀</span>
+            <span>MASUK ARENA KUIS!</span>
+          </button>
+        </div>
+
+        <p class="text-[11px] text-center text-slate-400 font-medium">
+          ⚠️ Peringatan otomatis aktif apabila peserta berpindah tab selama kuis berlangsung.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- LAYAR 2: KARTU MATERI INTERAKTIF (FLIP FLASHCARDS LENGKAP)            -->
+    <!-- ===================================================================== -->
+    <section id="viewStudy" class="hidden anim-pop max-w-2xl mx-auto w-full space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-white">
+        <button type="button" onclick="backLobby()" class="bg-white/15 hover:bg-white/25 px-4 py-2 rounded-xl text-xs font-bold transition">
+          ← Kembali ke Lobby
+        </button>
+        <div class="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl text-xs font-bold">
+          <button type="button" id="filterAllBtn" onclick="filterStudyDeck('all')" class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 transition">Semua (8)</button>
+          <button type="button" id="filterFilBtn" onclick="filterStudyDeck('filsafat')" class="px-3 py-1 rounded-lg text-white hover:bg-white/15 transition">Filsafat (4)</button>
+          <button type="button" id="filterEtiBtn" onclick="filterStudyDeck('etika')" class="px-3 py-1 rounded-lg text-white hover:bg-white/15 transition">Sistem Etika (4)</button>
+        </div>
+        <button type="button" onclick="launchGame()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2 rounded-xl text-xs font-extrabold transition">
+          Mulai Kuis →
+        </button>
+      </div>
+
+      <!-- Navigasi Pill Cepat Antar Kartu -->
+      <div id="studyDotsBar" class="flex justify-center gap-1.5 flex-wrap"></div>
+
+      <div class="perspective">
+        <div id="studyCardBox" onclick="toggleFlip()" class="flip-box relative w-full min-h-[340px] cursor-pointer">
+          <!-- Depan -->
+          <div class="flip-side absolute inset-0 bg-white rounded-[2rem] border-4 border-amber-400 p-7 sm:p-9 flex flex-col justify-between shadow-2xl">
+            <div class="flex items-center justify-between gap-2">
+              <span id="scCounter" class="bg-violet-100 text-violet-800 font-bold text-xs px-3 py-1 rounded-full">
+                Kartu 1 dari 8
+              </span>
+              <span id="scTopicBadge" class="bg-sky-100 text-sky-800 font-extrabold text-[11px] px-2.5 py-1 rounded-full">
+                SISTEM FILSAFAT
+              </span>
+            </div>
+            <div class="text-center my-auto space-y-3 py-3">
+              <div id="scEmoji" class="text-5xl anim-float">🏛️</div>
+              <h3 id="scTitle" class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Judul</h3>
+              <p id="scSub" class="text-xs sm:text-sm text-slate-500 font-medium max-w-md mx-auto">Subjudul</p>
+            </div>
+            <div class="text-center text-xs font-bold text-violet-600">
+              Ketuk kartu untuk melihat penjelasan &amp; contoh penerapan 🔄
+            </div>
+          </div>
+
+          <!-- Belakang -->
+          <div class="flip-side flip-back absolute inset-0 bg-slate-900 text-white rounded-[2rem] border-4 border-emerald-400 p-7 sm:p-9 flex flex-col justify-between shadow-2xl">
+            <div class="flex items-center justify-between">
+              <span class="bg-emerald-400 text-slate-950 font-bold text-xs px-3 py-1 rounded-full">
+                INTI KONSEP &amp; APLIKASI
+              </span>
+              <span class="text-xs text-slate-400">Ketuk lagi untuk kembali 🔄</span>
+            </div>
+            <div class="my-auto space-y-3.5 py-2 overflow-y-auto">
+              <p id="scBody" class="text-sm sm:text-base leading-relaxed text-slate-100 font-medium"></p>
+              <div id="scEx" class="bg-white/10 border border-white/15 rounded-2xl p-4 text-xs sm:text-sm text-amber-300 leading-relaxed"></div>
+            </div>
+            <div class="text-right text-xs font-bold text-emerald-400">
+              Lanjut ke kartu berikutnya →
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-2.5 sm:gap-3">
+        <button type="button" onclick="stepCard(-1)" class="btn-3d bg-white text-slate-900 font-bold px-5 py-3 rounded-2xl text-xs sm:text-sm shadow-[0_4px_0_#94a3b8]">
+          ← Sebelumnya
+        </button>
+        <button type="button" onclick="toggleFlip()" class="btn-3d bg-violet-600 text-white font-bold px-5 py-3 rounded-2xl text-xs sm:text-sm shadow-[0_4px_0_#4c1d95]">
+          🔄 Balik Kartu
+        </button>
+        <button type="button" onclick="stepCard(1)" class="btn-3d bg-amber-400 text-slate-950 font-bold px-6 py-3 rounded-2xl text-xs sm:text-sm shadow-[0_4px_0_#b45309]">
+          Berikutnya →
+        </button>
+        <button type="button" onclick="toggleCustomCardForm()" class="btn-3d bg-emerald-500 text-white font-bold px-4 py-3 rounded-2xl text-xs sm:text-sm shadow-[0_4px_0_#047857]">
+          ➕ Tambah Catatan Kartu
+        </button>
+      </div>
+
+      <!-- Form Tambah Kartu Materi Kustom Mahasiswa/Dosen -->
+      <div id="customCardDrawer" class="hidden bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border-4 border-emerald-400 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h4 class="font-display text-lg font-bold text-slate-900">Tambah Kartu Ringkasan Materi Baru</h4>
+          <button type="button" onclick="toggleCustomCardForm()" class="text-xs font-bold text-slate-400 hover:text-slate-700">✕ Tutup</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="newCardCat" class="block text-xs font-bold text-slate-700 mb-1">Kategori Topik</label>
+            <select id="newCardCat" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-bold text-slate-800">
+              <option value="filsafat">Sistem Filsafat</option>
+              <option value="etika">Sistem Etika</option>
+            </select>
+          </div>
+          <div>
+            <label for="newCardTitle" class="block text-xs font-bold text-slate-700 mb-1">Judul Konsep / Materi *</label>
+            <input type="text" id="newCardTitle" placeholder="Misal: Etika Lingkungan & Pembangunan" class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-xs font-bold">
+          </div>
+        </div>
+        <div>
+          <label for="newCardBody" class="block text-xs font-bold text-slate-700 mb-1">Penjelasan Inti (Sisi Belakang Kartu) *</label>
+          <textarea id="newCardBody" rows="2" placeholder="Tuliskan rangkuman konsep materi..." class="w-full px-3 py-2 rounded-xl border-2 border-slate-200 text-xs"></textarea>
+        </div>
+        <div>
+          <label for="newCardEx" class="block text-xs font-bold text-slate-700 mb-1">Contoh Penerapan Nyata (Opsional)</label>
+          <input type="text" id="newCardEx" placeholder="Contoh dalam kehidupan kampus atau masyarakat..." class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-xs">
+        </div>
+        <div class="flex justify-end">
+          <button type="button" onclick="addCustomStudyCard()" class="btn-3d bg-emerald-500 text-white font-display font-bold px-5 py-2.5 rounded-xl text-xs shadow-[0_4px_0_#047857]">
+            💾 Simpan ke Dek Kartu
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- LAYAR 3: ARENA QUIZ SHOW (SOAL WARNA-WARNI + POWER-UPS + FEEDBACK)    -->
+    <!-- ===================================================================== -->
+    <section id="viewArena" class="hidden anim-pop space-y-4">
+
+      <!-- Bar Progres & Power-Ups -->
+      <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 text-white">
+        <div class="flex items-center gap-3">
+          <div id="playerAvatarBadge" class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 text-xl flex items-center justify-center font-bold shadow">
+            🦊
+          </div>
+          <div>
+            <div id="playerTitleLine" class="text-xs sm:text-sm font-extrabold">Pemain</div>
+            <div id="questionCounterLine" class="text-[11px] text-amber-300 font-bold">Tantangan 1 dari 20</div>
+          </div>
+        </div>
+
+        <!-- Tombol Power-Ups & Klasemen Live -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openLiveLeaderboardModal()"
+            class="btn-3d bg-violet-600 text-white font-display font-bold px-3 py-1.5 rounded-xl text-xs shadow-[0_3px_0_#4c1d95] flex items-center gap-1.5">
+            <span>🏆</span>
+            <span>Peringkat #<span id="liveRankBadge">-</span></span>
+          </button>
+          <button id="puFiftyBtn" type="button" onclick="usePowerUpFifty()"
+            class="btn-3d bg-sky-500 disabled:bg-slate-600 disabled:opacity-50 text-white font-display font-bold px-3 py-1.5 rounded-xl text-xs shadow-[0_3px_0_#0369a1]">
+            ✂️ 50:50 (<span id="puFiftyCount">1</span>)
+          </button>
+          <button id="puTimeBtn" type="button" onclick="usePowerUpTime()"
+            class="btn-3d bg-amber-400 disabled:bg-slate-600 disabled:opacity-50 text-slate-950 font-display font-bold px-3 py-1.5 rounded-xl text-xs shadow-[0_3px_0_#b45309]">
+            ⏳ +2 Menit (<span id="puTimeCount">1</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Mini Ticker Klasemen Live -->
+      <div class="bg-slate-950/55 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-2 flex items-center justify-between gap-3 text-white text-xs">
+        <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap" id="liveTickerRow">
+          <span class="text-emerald-400 font-extrabold">● LIVE ARENA:</span>
+          <span class="text-slate-300">Menghitung posisi klasemen...</span>
+        </div>
+        <button type="button" onclick="openLiveLeaderboardModal()" class="text-amber-300 hover:underline font-bold shrink-0">
+          Lihat Semua →
+        </button>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="w-full h-3 bg-white/15 rounded-full overflow-hidden p-0.5">
+        <div id="arenaBar" class="h-full bg-gradient-to-r from-amber-400 via-pink-500 to-emerald-400 rounded-full transition-all duration-300" style="width: 5%"></div>
+      </div>
+
+      <!-- Papan Pertanyaan Utama -->
+      <div id="questionStage" class="bg-white rounded-[2rem] p-6 sm:p-8 shadow-2xl border-4 border-white/80 space-y-6">
+        <!-- Konten soal dirender oleh JS -->
+      </div>
+
+      <!-- Banner Hasil Jawaban Instan -->
+      <div id="feedbackDrawer" class="hidden anim-pop rounded-[1.75rem] p-5 sm:p-6 shadow-2xl border-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <div id="fbIconBox" class="w-12 h-12 rounded-2xl bg-white/25 text-3xl flex items-center justify-center shrink-0">
+              🎉
+            </div>
+            <div>
+              <h4 id="fbMainTitle" class="font-display text-xl sm:text-2xl font-bold">MANTAP! BENAR!</h4>
+              <p id="fbPointsText" class="text-xs sm:text-sm font-extrabold opacity-90">+3 Poin • Streak 1x</p>
+            </div>
+          </div>
+          <button type="button" onclick="nextChallenge()"
+            class="btn-3d bg-white text-slate-900 font-display font-bold px-6 py-3 rounded-2xl text-sm shadow-[0_4px_0_rgba(0,0,0,0.25)] shrink-0">
+            LANJUT SOAL BERIKUTNYA →
+          </button>
+        </div>
+        <div id="fbNoteBox" class="bg-black/15 rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed font-medium"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- LAYAR 4: PODIUM PEMENANG & REKAP AKHIR                                -->
+    <!-- ===================================================================== -->
+    <section id="viewPodium" class="hidden anim-pop max-w-3xl mx-auto w-full space-y-6">
+      <div class="bg-white rounded-[2rem] p-6 sm:p-9 shadow-2xl border-4 border-amber-400 text-center space-y-6">
+        <div class="inline-flex items-center gap-2 bg-amber-100 text-amber-900 font-extrabold text-xs px-4 py-1.5 rounded-full">
+          <span>🏆</span>
+          <span>ARENA SELESAI • HASIL EVALUASI</span>
+        </div>
+
+        <div class="space-y-1">
+          <div id="podiumAvatar" class="text-5xl mb-2 anim-float">🦊</div>
+          <h2 class="font-display text-2xl sm:text-4xl font-bold text-slate-900" id="podiumHeadline">
+            Luar Biasa!
+          </h2>
+          <p id="podiumMeta" class="text-xs sm:text-sm text-slate-500 font-semibold"></p>
+        </div>
+
+        <!-- 3 Kartu Statistik Podium -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="bg-gradient-to-br from-violet-600 to-indigo-700 text-white rounded-2xl p-4 shadow-lg">
+            <div class="text-[11px] font-bold uppercase text-purple-200">Skor Objektif</div>
+            <div id="podScore" class="font-display text-3xl sm:text-4xl font-bold text-amber-300 mt-1">0/70</div>
+            <div class="text-[11px] text-purple-200 mt-0.5">Otomatis dari 18 soal</div>
+          </div>
+          <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4">
+            <div class="text-[11px] font-bold uppercase text-amber-800">Posisi Klasemen</div>
+            <div id="podRank" class="font-display text-3xl sm:text-4xl font-bold text-amber-600 mt-1">#1</div>
+            <div id="podStreak" class="text-[11px] text-amber-900/70 mt-0.5">Rekor Streak: 0x</div>
+          </div>
+          <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4">
+            <div class="text-[11px] font-bold uppercase text-emerald-800">Nilai Esai</div>
+            <div class="font-display text-2xl sm:text-3xl font-bold text-emerald-600 mt-1">Maks. 30</div>
+            <div class="text-[11px] text-emerald-900/70 mt-0.5">Dinilai oleh dosen</div>
+          </div>
+        </div>
+
+        <!-- Papan Klasemen Akhir -->
+        <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 text-left space-y-3 border-2 border-violet-500/50">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">📊</span>
+              <div>
+                <h3 class="font-display text-base sm:text-lg font-bold text-amber-300">Papan Klasemen Arena (Live)</h3>
+                <p id="leaderboardSourceNote" class="text-[11px] text-slate-300">Posisi peringkat Anda dibandingkan peserta kelas saat pengumpulan jawaban.</p>
+              </div>
+            </div>
+            <button type="button" onclick="refreshLeaderboardData(true)"
+              class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl text-xs font-bold text-white transition">
+              🔄 Segarkan Skor
+            </button>
+          </div>
+          <div id="finalLeaderboardList" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div id="syncStatusBanner" class="bg-slate-100 rounded-xl px-4 py-2.5 text-xs text-slate-600 font-semibold">
+          Menyiapkan rekap data...
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-3">
+          <button type="button" onclick="toggleReviewList()"
+            class="btn-3d bg-violet-600 text-white font-display font-bold px-5 py-3 rounded-2xl text-xs sm:text-sm shadow-[0_4px_0_#4c1d95]">
+            📋 LIHAT KUNCI &amp; PEMBAHASAN
+          </button>
+          <button type="button" onclick="exportTxtReceipt()"
+            class="btn-3d bg-emerald-500 text-white font-display font-bold px-5 py-3 rounded-2xl text-xs sm:text-sm shadow-[0_4px_0_#047857]">
+            ⬇️ UNDUH BUKTI HASIL (.TXT)
+          </button>
+        </div>
+      </div>
+
+      <!-- Kontainer Pembahasan Soal (Toggle) -->
+      <div id="reviewContainer" class="hidden bg-white rounded-[2rem] p-6 sm:p-8 shadow-xl border-4 border-violet-200 space-y-4">
+        <h3 class="font-display text-xl font-bold text-slate-900">Pembahasan Lengkap 18 Soal &amp; Esai</h3>
+        <div id="reviewCardsHost" class="space-y-3"></div>
+      </div>
+
+      <!-- Misi Pertemuan Berikutnya (Proyek Kreatif) -->
+      <div class="bg-white rounded-[2rem] p-6 sm:p-8 shadow-xl border-l-8 border-rose-500 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="bg-rose-100 text-rose-800 font-extrabold text-xs px-3 py-1 rounded-full">
+            PROYEK KREATIF PERTEMUAN BERIKUTNYA
+          </span>
+          <span class="bg-amber-100 text-amber-900 font-bold text-xs px-3 py-1 rounded-full">
+            🎨 Pilih 1 Format Karya
+          </span>
+        </div>
+        <h3 class="font-display text-xl sm:text-2xl font-bold text-slate-900">
+          Misi Aksi Nyata: “Pancasila Ethics Lab — Solusi Kreatif untuk Dilema Zaman Now”
+        </h3>
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          Bukan sekadar makalah! Pilih <strong>salah satu</strong> studi kasus nyata (<em>Etika AI &amp; Deepfake, Jejak Karbon &amp; Tambang Hijau, Budaya Flexing &amp; Hoaks di Media Sosial, atau Etika Profesi Teknik/Kesehatan</em>), lalu kemas analisis nilai Pancasila Anda ke dalam <strong>1 karya kreatif pilihan</strong> berikut:
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3.5 space-y-1">
+            <div class="font-display font-bold text-sm text-sky-900">🎬 1. Micro-Podcast / Video Reels (2–3 Menit)</div>
+            <p class="text-slate-600">Debat singkat 2 sudut pandang dilema etika teknologi/sosial dan solusi berbasis 5 sila Pancasila.</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-1">
+            <div class="font-display font-bold text-sm text-amber-900">📱 2. Kampanye Carousel / Komik Strip Digital</div>
+            <p class="text-slate-600">5–7 slide visual edukatif anti-plagiarisme AI, anti-hoaks, atau etika lingkungan siap publikasi.</p>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-1">
+            <div class="font-display font-bold text-sm text-emerald-900">⚖️ 3. Simulasi Sidang Dewan Etik (Roleplay)</div>
+            <p class="text-slate-600">Membedah kasus pelanggaran etika profesi (kebocoran data/korupsi proyek) dan merumuskan putusan etik.</p>
+          </div>
+          <div class="bg-violet-50 border border-violet-200 rounded-2xl p-3.5 space-y-1">
+            <div class="font-display font-bold text-sm text-violet-900">🧩 4. Desain Piagam Etika &amp; Prototipe Solusi</div>
+            <p class="text-slate-600">Merancang kode etik penggunaan AI di kelas atau poster konsep teknologi tepat guna ramah lingkungan.</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 italic">
+          *Sertakan minimal 2 referensi kredibel dan presentasikan karya Anda selama 3–4 menit pada pertemuan pekan depan.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI GOOGLE SHEETS (OPSIONAL UNTUK LIVE LEADERBOARD & REKAP)
+    // =========================================================================
+    const SHEET_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwOEAUMteWUIqkOdwygo1l-4mxd7sHKN9moC4I6zXWyzfVPAn_aBLwdjWPMAK52LiDh/exec";
+
+    // =========================================================================
+    // EFEK SUARA (TONE.JS) & KONFETI SELEBRASI
+    // =========================================================================
+    let soundOn = true;
+    function toggleSound() {
+      soundOn = !soundOn;
+      document.getElementById("audioBtn").textContent = soundOn ? "🔊 SFX" : "🔇 MUTE";
+    }
+
+    function playTone(kind) {
+      if (!soundOn || typeof Tone === "undefined") return;
+      try {
+        if (Tone.context.state !== "running") Tone.start();
+        const synth = new Tone.Synth({
+          oscillator: { type: "triangle" },
+          envelope: { attack: 0.01, decay: 0.14, sustain: 0.05, release: 0.2 }
+        }).toDestination();
+        const now = Tone.now();
+        if (kind === "win") {
+          synth.triggerAttackRelease("C5", "16n", now);
+          synth.triggerAttackRelease("E5", "16n", now + 0.09);
+          synth.triggerAttackRelease("G5", "8n", now + 0.18);
+        } else if (kind === "lose") {
+          synth.triggerAttackRelease("E4", "16n", now);
+          synth.triggerAttackRelease("C4", "8n", now + 0.12);
+        } else if (kind === "power") {
+          synth.triggerAttackRelease("G5", "16n", now);
+          synth.triggerAttackRelease("B5", "16n", now + 0.08);
+        } else if (kind === "fanfare") {
+          synth.triggerAttackRelease("C5", "16n", now);
+          synth.triggerAttackRelease("E5", "16n", now + 0.1);
+          synth.triggerAttackRelease("G5", "16n", now + 0.2);
+          synth.triggerAttackRelease("C6", "4n", now + 0.3);
+        }
+      } catch (e) { /* Abaikan jika audio diblokir browser */ }
+    }
+
+    function fireConfetti() {
+      const canvas = document.getElementById("confettiCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ["#f43f5e", "#f59e0b", "#10b981", "#3b82f6", "#a855f7"];
+      const pieces = Array.from({ length: 55 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -15 - Math.random() * 80,
+        r: 4 + Math.random() * 5,
+        vx: -2.5 + Math.random() * 5,
+        vy: 3 + Math.random() * 4.5,
+        c: colors[Math.floor(Math.random() * colors.length)]
+      }));
+      let frame = 0;
+      function step() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          ctx.fillStyle = p.c;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        frame++;
+        if (frame < 55) requestAnimationFrame(step);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(step);
+    }
+
+    // =========================================================================
+    // PILIHAN AVATAR PEMAIN
+    // =========================================================================
+    const avatarOptions = ["🦊", "🦉", "🦁", "🐼", "🐯", "🦅", "🐬", "🦄"];
+    let chosenAvatar = avatarOptions[0];
+
+    function initAvatars() {
+      const host = document.getElementById("avatarPicker");
+      if (!host) return;
+      host.innerHTML = avatarOptions.map((av, idxAv) => `
+        <button type="button" onclick="selectAvatar('${av}', this)"
+          class="avatar-btn w-11 h-11 sm:w-12 sm:h-12 rounded-2xl text-2xl flex items-center justify-center border-2 transition ${idxAv === 0 ? 'bg-amber-300 border-amber-500 scale-110 shadow-md' : 'bg-slate-100 border-slate-200 hover:bg-slate-200'}">
+          ${av}
+        </button>
+      `).join("");
+    }
+
+    function selectAvatar(av, btn) {
+      chosenAvatar = av;
+      document.querySelectorAll(".avatar-btn").forEach(b => {
+        b.className = "avatar-btn w-11 h-11 sm:w-12 sm:h-12 rounded-2xl text-2xl flex items-center justify-center border-2 transition bg-slate-100 border-slate-200 hover:bg-slate-200";
+      });
+      btn.className = "avatar-btn w-11 h-11 sm:w-12 sm:h-12 rounded-2xl text-2xl flex items-center justify-center border-2 transition bg-amber-300 border-amber-500 scale-110 shadow-md";
+    }
+
+    // =========================================================================
+    // DEK KARTU MATERI INTERAKTIF (8 KARTU: FILSAFAT & SISTEM ETIKA)
+    // =========================================================================
+    const fullStudyDeck = [
+      {
+        category: "filsafat",
+        topicLabel: "SISTEM FILSAFAT • KONSEP INTI",
+        emoji: "🏛️",
+        title: "Pancasila sebagai Sistem Filsafat",
+        sub: "Kesatuan organik & hierarkis-piramidal dari kelima sila",
+        body: "Kelima sila Pancasila bukan lima aturan yang berdiri sendiri-sendiri, melainkan satu sistem pemikiran yang utuh, saling mengkualifikasi, dan saling menjiwai dari Sila ke-1 hingga Sila ke-5.",
+        ex: "💡 Contoh Nyata: Kemajuan teknologi (Sila 3 & 5) tidak boleh mengorbankan martabat manusia (Sila 2) maupun nilai moral ketuhanan (Sila 1)."
+      },
+      {
+        category: "filsafat",
+        topicLabel: "SISTEM FILSAFAT • ONTOLOGI",
+        emoji: "🧬",
+        title: "Landasan Ontologis Pancasila",
+        sub: "Hakikat keberadaan manusia Indonesia (Monodualis)",
+        body: "Ontologi membahas hakikat dasar 'apa yang ada'. Subjek pendukung utama Pancasila adalah manusia Indonesia yang berkodrat monodualis: makhluk individu sekaligus makhluk sosial, serta makhluk ciptaan Tuhan yang bermartabat.",
+        ex: "💡 Contoh Nyata: Perlindungan hak asasi manusia, kebebasan berpendapat yang santun, dan penghormatan privasi warga negara."
+      },
+      {
+        category: "filsafat",
+        topicLabel: "SISTEM FILSAFAT • EPISTEMOLOGI",
+        emoji: "🔬",
+        title: "Landasan Epistemologis Pancasila",
+        sub: "Sumber, metode ilmiah, dan validitas kebenaran ilmu",
+        body: "Epistemologi mengkaji bagaimana pengetahuan diperoleh, diuji, dan dipertanggungjawabkan secara rasional, sistematis, dan empiris dengan tetap berakar pada nilai kearifan bangsa.",
+        ex: "💡 Contoh Nyata: Mencatat data praktikum laboratorium secara jujur apa adanya tanpa merekayasa angka demi hasil yang bagus."
+      },
+      {
+        category: "filsafat",
+        topicLabel: "SISTEM FILSAFAT • AKSIOLOGI",
+        emoji: "⚖️",
+        title: "Landasan Aksiologis Pancasila",
+        sub: "Nilai guna, kemanfaatan, dan tanggung jawab moral ilmu",
+        body: "Aksiologi membahas 'untuk apa' ilmu pengetahuan dan teknologi digunakan. Pengembangan ilmu wajib membawa kemaslahatan bersama, keadilan sosial, dan kelestarian ekosistem alam.",
+        ex: "💡 Contoh Nyata: Merancang instalasi pengolahan limbah cair industri agar sungai di sekitar pemukiman warga tetap bersih."
+      },
+      {
+        category: "etika",
+        topicLabel: "SISTEM ETIKA • HAKIKAT MORAL",
+        emoji: "🧭",
+        title: "Etika vs Etiket dalam Pancasila",
+        sub: "Prinsip moral mendasar vs tata krama pergaulan lahiriah",
+        body: "Etika menyangkut prinsip moral tentang baik dan buruknya suatu perbuatan secara hakiki (tetap berlaku meski tidak ada orang lain yang melihat), sedangkan etiket adalah aturan sopan santun dalam pergaulan sosial.",
+        ex: "💡 Contoh Nyata: Tidak mencontek atau melakukan plagiarisme saat ujian daring tanpa pengawas adalah wujud integritas etika."
+      },
+      {
+        category: "etika",
+        topicLabel: "SISTEM ETIKA • ALIRAN ETIKA",
+        emoji: "🤝",
+        title: "Sintesis Aliran Etika Pancasila",
+        sub: "Memadukan Etika Keutamaan, Deontologi, dan Teleologi",
+        body: "Etika Pancasila tidak hanya mengejar hasil akhir (teleologi) atau sekadar patuh aturan kaku (deontologi), tetapi juga membentuk karakter luhur manusia (etika keutamaan/virtue) yang selaras dengan kelima sila.",
+        ex: "💡 Contoh Nyata: Pejabat publik menolak suap bukan hanya karena takut sanksi hukum, melainkan karena amanah moral dan keadilan rakyat."
+      },
+      {
+        category: "etika",
+        topicLabel: "SISTEM ETIKA • ERA DIGITAL & AI",
+        emoji: "🤖",
+        title: "Etika Digital, Media Sosial & AI",
+        sub: "Tanggung jawab intelektual & kemanusiaan di ruang siber",
+        body: "Pancasila menjadi kompas etis dalam pemanfaatan kecerdasan buatan (AI) dan media sosial: melarang penyebaran hoaks, ujaran kebencian, perundungan siber (cyberbullying), serta plagiarisme karya digital.",
+        ex: "💡 Contoh Nyata: Menggunakan AI sebagai asisten brainstorming, lalu memverifikasi fakta dan mencantumkan sumber referensi secara jujur."
+      },
+      {
+        category: "etika",
+        topicLabel: "SISTEM ETIKA • ETIKA PROFESI",
+        emoji: "🏗️",
+        title: "Etika Profesi & Tanggung Jawab Publik",
+        sub: "Integritas keahlian demi keselamatan dan keadilan sosial",
+        body: "Setiap profesi (insinyur, tenaga kesehatan, ekonom, pendidik) wajib menjunjung tinggi keselamatan publik, transparansi, anti-korupsi, dan keberlanjutan lingkungan di atas kepentingan pribadi.",
+        ex: "💡 Contoh Nyata: Insinyur sipil menolak mengurangi spesifikasi mutu beton proyek jembatan karena menyangkut nyawa masyarakat luas."
+      }
+    ];
+
+    let activeStudyFilter = "all";
+    let studyDeck = [...fullStudyDeck];
+    let cardCursor = 0;
+
+    function updateFilterCounts() {
+      const allBtn = document.getElementById("filterAllBtn");
+      const filBtn = document.getElementById("filterFilBtn");
+      const etiBtn = document.getElementById("filterEtiBtn");
+      if (allBtn) allBtn.textContent = `Semua (${fullStudyDeck.length})`;
+      if (filBtn) filBtn.textContent = `Filsafat (${fullStudyDeck.filter(c => c.category === "filsafat").length})`;
+      if (etiBtn) etiBtn.textContent = `Sistem Etika (${fullStudyDeck.filter(c => c.category === "etika").length})`;
+    }
+
+    function filterStudyDeck(cat) {
+      activeStudyFilter = cat;
+      studyDeck = cat === "all" ? [...fullStudyDeck] : fullStudyDeck.filter(c => c.category === cat);
+      cardCursor = 0;
+      updateFilterCounts();
+
+      const btnMap = { all: "filterAllBtn", filsafat: "filterFilBtn", etika: "filterEtiBtn" };
+      Object.entries(btnMap).forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = key === cat
+          ? "px-3 py-1 rounded-lg bg-amber-400 text-slate-950 transition"
+          : "px-3 py-1 rounded-lg text-white hover:bg-white/15 transition";
+      });
+
+      renderCard();
+    }
+
+    function renderCard() {
+      const item = studyDeck[cardCursor];
+      document.getElementById("studyCardBox").classList.remove("flipped");
+      document.getElementById("scCounter").textContent = `Kartu ${cardCursor + 1} dari ${studyDeck.length}`;
+      const badge = document.getElementById("scTopicBadge");
+      if (badge) {
+        badge.textContent = item.topicLabel;
+        badge.className = item.category === "etika"
+          ? "bg-rose-100 text-rose-800 font-extrabold text-[11px] px-2.5 py-1 rounded-full"
+          : "bg-sky-100 text-sky-800 font-extrabold text-[11px] px-2.5 py-1 rounded-full";
+      }
+      document.getElementById("scEmoji").textContent = item.emoji;
+      document.getElementById("scTitle").textContent = item.title;
+      document.getElementById("scSub").textContent = item.sub;
+      document.getElementById("scBody").textContent = item.body;
+      document.getElementById("scEx").textContent = item.ex;
+
+      const dotsHost = document.getElementById("studyDotsBar");
+      if (dotsHost) {
+        dotsHost.innerHTML = studyDeck.map((c, idxDot) => `
+          <button type="button" onclick="jumpToCard(${idxDot})"
+            class="px-2.5 py-1 rounded-full text-[11px] font-bold transition ${idxDot === cardCursor ? 'bg-amber-400 text-slate-950 scale-105 shadow' : 'bg-white/15 text-white hover:bg-white/25'}">
+            ${idxDot + 1}. ${c.title.split(" ").slice(0, 2).join(" ")}
+          </button>
+        `).join("");
+      }
+    }
+
+    function jumpToCard(targetIdx) {
+      cardCursor = targetIdx;
+      renderCard();
+    }
+
+    function toggleFlip() {
+      document.getElementById("studyCardBox").classList.toggle("flipped");
+    }
+
+    function stepCard(delta) {
+      cardCursor = (cardCursor + delta + studyDeck.length) % studyDeck.length;
+      renderCard();
+    }
+
+    function toggleCustomCardForm() {
+      document.getElementById("customCardDrawer").classList.toggle("hidden");
+    }
+
+    function addCustomStudyCard() {
+      const cat = document.getElementById("newCardCat").value;
+      const title = document.getElementById("newCardTitle").value.trim();
+      const body = document.getElementById("newCardBody").value.trim();
+      const exRaw = document.getElementById("newCardEx").value.trim();
+
+      if (!title || !body) {
+        showModal({
+          title: "Lengkapi Data Kartu",
+          body: "Isi Judul Konsep dan Penjelasan Inti sebelum menyimpan kartu materi baru.",
+          icon: "📝"
+        });
+        return;
+      }
+
+      const newCard = {
+        category: cat,
+        topicLabel: cat === "etika" ? "SISTEM ETIKA • CATATAN TAMBAHAN" : "SISTEM FILSAFAT • CATATAN TAMBAHAN",
+        emoji: cat === "etika" ? "⚖️" : "📘",
+        title,
+        sub: "Kartu materi tambahan yang dibuat langsung di sesi belajar",
+        body,
+        ex: exRaw ? `💡 Contoh Nyata: ${exRaw}` : "💡 Catatan ringkasan mandiri untuk persiapan kuis."
+      };
+
+      fullStudyDeck.push(newCard);
+      document.getElementById("newCardTitle").value = "";
+      document.getElementById("newCardBody").value = "";
+      document.getElementById("newCardEx").value = "";
+      document.getElementById("customCardDrawer").classList.add("hidden");
+
+      filterStudyDeck(activeStudyFilter);
+      cardCursor = Math.max(0, studyDeck.length - 1);
+      renderCard();
+    }
+
+    // =========================================================================
+    // BANK SOAL INTERAKTIF (18 SOAL OBJEKTIF = 70 POIN + 2 ESAI = 30 POIN)
+    // =========================================================================
+    const quizData = [
+      {
+        type: "mc",
+        points: 3,
+        tag: "RONDE 1 • SISTEM FILSAFAT",
+        question: "Pancasila sebagai sistem filsafat bersifat organik dan hierarkis-piramidal. Artinya adalah...",
+        options: [
+          "Setiap sila berdiri terpisah dan boleh diterapkan secara parsial",
+          "Kelima sila adalah satu kesatuan utuh di mana sila pertama menjiwai sila-sila berikutnya",
+          "Pancasila hanya berfungsi sebagai aturan protokoler kenegaraan",
+          "Sila kelima tidak memiliki hubungan dengan nilai ketuhanan dan kemanusiaan"
+        ],
+        answer: 1,
+        explain: "Kelima sila merupakan satu sistem pemikiran organik yang saling mengkualifikasi dan menjiwai."
+      },
+      {
+        type: "mc",
+        points: 3,
+        tag: "RONDE 2 • LANDASAN ONTOLOGIS",
+        question: "Landasan ontologis dalam filsafat Pancasila membahas tentang...",
+        options: [
+          "Teknik analisis statistik dalam penelitian sosial",
+          "Hakikat keberadaan manusia Indonesia sebagai makhluk Tuhan, individu, dan sosial (monodualis)",
+          "Strategi pemasaran produk inovasi ke luar negeri",
+          "Tata cara penyusunan peraturan daerah"
+        ],
+        answer: 1,
+        explain: "Ontologi mengkaji hakikat keberadaan (being), yaitu manusia Indonesia dengan kodrat monodualisnya."
+      },
+      {
+        type: "mc",
+        points: 3,
+        tag: "RONDE 3 • LANDASAN EPISTEMOLOGIS",
+        question: "Mahasiswa mencatat data praktikum apa adanya sesuai prosedur ilmiah tanpa merekayasa angka. Sikap ini mencerminkan landasan...",
+        options: [
+          "Epistemologis, karena menjaga objektivitas proses dan validitas kebenaran ilmu",
+          "Ontologis, karena mempertanyakan asal-usul penciptaan alam semesta",
+          "Estetis, karena memperindah tampilan grafik laporan praktikum",
+          "Ekonomis, karena menghemat biaya bahan praktikum"
+        ],
+        answer: 0,
+        explain: "Epistemologi berkaitan dengan sumber, proses, metode ilmiah, dan validitas kebenaran pengetahuan."
+      },
+      {
+        type: "mc",
+        points: 4,
+        tag: "RONDE 4 • HAKIKAT ETIKA PANCASILA",
+        question: "Perbedaan mendasar antara 'Etika' dan 'Etiket' dalam kajian Pancasila sebagai sistem etika adalah...",
+        options: [
+          "Etika hanya berlaku di kampus, sedangkan etiket berlaku di jalan raya",
+          "Etika menyangkut prinsip moral baik-buruk secara mendasar, sedangkan etiket menyangkut tata krama sopan santun lahiriah",
+          "Etiket bersifat mutlak selamanya, sedangkan etika tidak memiliki norma",
+          "Keduanya memiliki arti yang sama persis tanpa perbedaan"
+        ],
+        answer: 1,
+        explain: "Etika adalah filsafat moral tentang baik/buruk suatu perbuatan (meski tak dilihat orang), sedangkan etiket adalah tata cara pergaulan."
+      },
+      {
+        type: "mc",
+        points: 4,
+        tag: "RONDE 5 • ALIRAN ETIKA & PANCASILA",
+        question: "Pancasila sebagai sistem etika memadukan etika keutamaan (virtue), deontologi (kewajiban moral), dan teleologi (tujuan kebaikan bersama). Hal ini tampak pada...",
+        options: [
+          "Menghalalkan segala cara demi mencapai target pembangunan ekonomi",
+          "Menjalankan kewajiban profesi dengan jujur demi mewujudkan keadilan sosial bagi seluruh rakyat",
+          "Mengutamakan kepentingan kelompok sendiri di atas kepentingan umum",
+          "Menilai perbuatan hanya dari keuntungan materi semata"
+        ],
+        answer: 1,
+        explain: "Etika Pancasila bersifat sintesis: mengutamakan karakter luhur, kepatuhan pada kewajiban moral, dan kemaslahatan umum."
+      },
+      {
+        type: "tf",
+        points: 3,
+        tag: "RONDE 6 • CEPAT TEPAT (BENAR / SALAH)",
+        question: "Landasan aksiologis menilai sejauh mana ilmu pengetahuan memberikan manfaat, keadilan, dan tanggung jawab moral bagi manusia.",
+        answer: true,
+        explain: "Tepat! Aksiologi mengkaji nilai guna (value), tujuan, dan etika penerapan ilmu pengetahuan."
+      },
+      {
+        type: "tf",
+        points: 3,
+        tag: "RONDE 7 • CEPAT TEPAT (BENAR / SALAH)",
+        question: "Epistemologi adalah cabang filsafat yang membahas hakikat keberadaan manusia sebagai makhluk Tuhan.",
+        answer: false,
+        explain: "Salah! Hakikat keberadaan manusia dibahas oleh Ontologi, sedangkan Epistemologi membahas sumber & cara memperoleh ilmu."
+      },
+      {
+        type: "tf",
+        points: 3,
+        tag: "RONDE 8 • CEPAT TEPAT ETIKA DIGITAL",
+        question: "Menyebarkan tangkapan layar percakapan pribadi orang lain tanpa izin di media sosial bertentangan dengan Sila ke-2 (Kemanusiaan yang Adil dan Beradab).",
+        answer: true,
+        explain: "Benar! Menghormati privasi dan martabat sesama manusia adalah inti etika kemanusiaan di ruang digital."
+      },
+      {
+        type: "multi",
+        points: 4,
+        tag: "RONDE 9 • PILIHAN GANDA KOMPLEKS",
+        question: "Pilih SEMUA contoh penerapan landasan aksiologis Pancasila dalam pengembangan teknologi:",
+        options: [
+          "Merancang sistem filtrasi limbah cair agar sungai warga tetap bersih",
+          "Membuat aplikasi peringatan dini bencana untuk keselamatan publik",
+          "Membuang limbah kimia diam-diam demi menekan biaya produksi",
+          "Menyediakan akses teknologi ramah bagi penyandang disabilitas"
+        ],
+        answer: [0, 1, 3],
+        explain: "Aksiologi menuntut kemanfaatan sosial, keadilan, dan pelestarian lingkungan dalam teknologi."
+      },
+      {
+        type: "multi",
+        points: 4,
+        tag: "RONDE 10 • ETIKA AKADEMIK",
+        question: "Pilih SEMUA tindakan yang sesuai dengan Pancasila sebagai sistem etika di kampus:",
+        options: [
+          "Mencantumkan sumber sitasi pada setiap kutipan teori",
+          "Menyalin tugas teman dan mengganti namanya saja",
+          "Menghargai perbedaan pendapat saat diskusi kelompok",
+          "Memverifikasi kebenaran data AI sebelum menggunakannya"
+        ],
+        answer: [0, 2, 3],
+        explain: "Etika akademik Pancasila menjunjung kejujuran ilmiah, toleransi, dan tanggung jawab intelektual."
+      },
+      {
+        type: "multi",
+        points: 4,
+        tag: "RONDE 11 • ETIKA KEPEMIMPINAN & PUBLIK",
+        question: "Pilih SEMUA perilaku penyelenggara negara/organisasi yang mencerminkan etika Sila ke-4 dan Sila ke-5:",
+        options: [
+          "Mengambil keputusan strategis melalui musyawarah yang transparan dan akuntabel",
+          "Memberikan proyek hanya kepada kerabat dekat tanpa seleksi terbuka",
+          "Mengalokasikan anggaran publik secara adil untuk fasilitas masyarakat luas",
+          "Menolak segala bentuk gratifikasi dan konflik kepentingan"
+        ],
+        answer: [0, 2, 3],
+        explain: "Etika politik Pancasila menolak nepotisme/gratifikasi serta mengedepankan musyawarah dan keadilan distributif."
+      },
+      {
+        type: "match",
+        points: 6,
+        tag: "RONDE 12 • COCOKKAN PILAR FILSAFAT",
+        question: "Pasangkan masing-masing istilah filsafat dengan pengertian yang tepat:",
+        pairs: [
+          ["Ontologi", "Hakikat keberadaan dan kodrat manusia"],
+          ["Epistemologi", "Sumber, metode, dan cara memperoleh ilmu"],
+          ["Aksiologi", "Nilai manfaat, moralitas, dan tujuan ilmu"]
+        ],
+        options: [
+          "Nilai manfaat, moralitas, dan tujuan ilmu",
+          "Hakikat keberadaan dan kodrat manusia",
+          "Sumber, metode, dan cara memperoleh ilmu"
+        ],
+        explain: "Ontologi = hakikat ada; Epistemologi = metode ilmu; Aksiologi = nilai & tanggung jawab ilmu."
+      },
+      {
+        type: "match",
+        points: 6,
+        tag: "RONDE 13 • ETIKA SILA-SILA PANCASILA",
+        question: "Pasangkan sila Pancasila berikut dengan nilai etika praktisnya:",
+        pairs: [
+          ["Sila ke-1 (Ketuhanan)", "Toleransi beragama & kejujuran spiritual"],
+          ["Sila ke-2 (Kemanusiaan)", "Penghormatan HAM & anti-perundungan"],
+          ["Sila ke-5 (Keadilan Sosial)", "Keseimbangan hak-kewajiban & pemerataan"]
+        ],
+        options: [
+          "Keseimbangan hak-kewajiban & pemerataan",
+          "Toleransi beragama & kejujuran spiritual",
+          "Penghormatan HAM & anti-perundungan"
+        ],
+        explain: "Setiap sila memancarkan norma etika spesifik bagi kehidupan pribadi, sosial, dan bernegara."
+      },
+      {
+        type: "classify",
+        points: 6,
+        tag: "RONDE 14 • KLASIFIKASI LANDASAN FILSAFAT",
+        question: "Kelompokkan pernyataan berikut ke dalam landasan filsafat yang sesuai:",
+        items: [
+          "Memandang manusia memiliki martabat luhur yang wajib dilindungi.",
+          "Menggunakan metode eksperimen terukur untuk menguji hipotesis.",
+          "Mempertimbangkan kelestarian hutan sebelum membuka lahan industri.",
+          "Melakukan validasi data lapangan agar bebas dari rekayasa."
+        ],
+        categories: ["Ontologi", "Epistemologi", "Aksiologi"],
+        answers: [0, 1, 2, 1],
+        explain: "1 = Ontologi; 2 & 4 = Epistemologi (metode & validasi); 3 = Aksiologi (dampak lingkungan)."
+      },
+      {
+        type: "fill",
+        points: 4,
+        tag: "RONDE 15 • TEBAK ISTILAH FILSAFAT",
+        question: "Cabang filsafat yang membahas nilai guna, manfaat, moralitas, dan tanggung jawab penggunaan ilmu pengetahuan disebut ....",
+        accepted: ["aksiologi", "landasan aksiologi", "landasan aksiologis"],
+        explain: "Aksiologi berasal dari kata Yunani 'axios' (nilai) yang mengkaji tujuan dan tanggung jawab moral ilmu."
+      },
+      {
+        type: "fill",
+        points: 4,
+        tag: "RONDE 16 • TEBAK ISTILAH ETIKA AKADEMIK",
+        question: "Tindakan mengambil karya, tulisan, atau ide orang lain dan mengakuinya sebagai karya sendiri tanpa menyebutkan sumber disebut ....",
+        accepted: ["plagiarisme", "plagiasi", "tindakan plagiarisme"],
+        explain: "Plagiarisme adalah pelanggaran berat etika akademik dan kejujuran ilmiah."
+      },
+      {
+        type: "case",
+        points: 3,
+        tag: "RONDE 17 • STUDI KASUS KEAMANAN DATA",
+        question: "Tim pengembang aplikasi layanan publik menemukan celah keamanan yang berisiko membocorkan data warga, padahal aplikasi dijadwalkan rilis besok pagi. Sikap yang sesuai etika Pancasila adalah...",
+        options: [
+          "Tetap merilis aplikasi sesuai jadwal dan menyembunyikan celah keamanan tersebut",
+          "Menunda perilisan sementara untuk menutup celah keamanan demi melindungi privasi warga",
+          "Menyalahkan rekan tim tanpa memperbaiki kerentanan sistem",
+          "Menjual data pengguna sebelum celah keamanan diketahui publik"
+        ],
+        answer: 1,
+        explain: "Nilai Kemanusiaan (Sila 2) dan Keadilan Sosial (Sila 5) mewajibkan perlindungan keselamatan dan hak warga."
+      },
+      {
+        type: "case",
+        points: 3,
+        tag: "RONDE 18 • STUDI KASUS ETIKA PROFESI",
+        question: "Seorang insinyur pengawas proyek diminta kontraktor mengurangi spesifikasi mutu beton demi menghemat biaya dan dijanjikan komisi pribadi. Keputusan yang selaras dengan etika Pancasila adalah...",
+        options: [
+          "Menerima tawaran selama bangunan terlihat kokoh dari luar",
+          "Menolak tegas demi keselamatan publik dan melaporkan potensi penyimpangan sesuai prosedur",
+          "Mengurangi mutu beton sebagian saja agar tidak terlalu mencolok",
+          "Mengundurkan diri diam-diam tanpa memperingatkan bahaya keselamatan"
+        ],
+        answer: 1,
+        explain: "Keselamatan jiwa manusia (Sila 2) dan integritas amanah (Sila 1 & 5) jauh lebih tinggi daripada keuntungan materi."
+      },
+      {
+        type: "essay",
+        points: 15,
+        id: "essay1",
+        tag: "RONDE 19 • REFLEKSI ESAI 1 (FILSAFAT)",
+        question: "Keterkaitan Ontologi, Epistemologi, dan Aksiologi",
+        prompt: "Jelaskan hubungan antara landasan ontologis, epistemologis, dan aksiologis dalam Pancasila sebagai sistem filsafat, lalu berikan 1 contoh penerapannya pada bidang keilmuan Anda!"
+      },
+      {
+        type: "essay",
+        points: 15,
+        id: "essay2",
+        tag: "RONDE 20 • REFLEKSI ESAI 2 (SISTEM ETIKA)",
+        question: "Etika Akademik & Penggunaan Artificial Intelligence (AI)",
+        prompt: "Seorang mahasiswa menyalin mentah jawaban AI tanpa memverifikasi fakta maupun mencantumkan sumber. Analisis perilaku tersebut berdasarkan Pancasila sebagai sistem etika (kaitkan minimal 2 sila) dan tuliskan 3 prinsip bijak memakai AI!"
+      }
+    ];
+
+    // Warna-warni tombol opsi ala Quiz Show (Merah, Biru, Kuning, Hijau)
+    const tileStyles = [
+      { bg: "bg-rose-500", shadow: "shadow-[0_5px_0_#9f1239]", shape: "▲", label: "A" },
+      { bg: "bg-sky-500", shadow: "shadow-[0_5px_0_#075985]", shape: "◆", label: "B" },
+      { bg: "bg-amber-400 text-slate-950", shadow: "shadow-[0_5px_0_#b45309]", shape: "●", label: "C" },
+      { bg: "bg-emerald-500", shadow: "shadow-[0_5px_0_#065f46]", shape: "■", label: "D" }
+    ];
+
+    // =========================================================================
+    // STATE PERMAINAN
+    // =========================================================================
+    const BASE_TIME = 20 * 60;
+    let timeRemain = BASE_TIME;
+    let timerHandle = null;
+    let tabAlerts = 0;
+    let activeGame = false;
+    let gameOver = false;
+    let startTimestamp = null;
+
+    let idx = 0;
+    let points = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    let locked = false;
+    let fiftyLeft = 1;
+    let timePowerLeft = 1;
+
+    const logs = [];
+    const essays = { essay1: "", essay2: "" };
+    let finalSummary = null;
+
+    // =========================================================================
+    // MODAL & NAVIGASI VIEW
+    // =========================================================================
+    function showModal({ title, body, icon = "⚡", okText = "Oke, Siap!", cancelText = "Batal", hasCancel = false, onConfirm = null }) {
+      const dlg = document.getElementById("customDialog");
+      document.getElementById("dlgTitle").textContent = title;
+      document.getElementById("dlgBody").textContent = body;
+      document.getElementById("dlgIcon").textContent = icon;
+      const cancelBtn = document.getElementById("dlgCancelBtn");
+      const okBtn = document.getElementById("dlgOkBtn");
+      cancelBtn.textContent = cancelText;
+      okBtn.textContent = okText;
+      cancelBtn.classList.toggle("hidden", !hasCancel);
+
+      cancelBtn.onclick = () => dlg.classList.add("hidden");
+      okBtn.onclick = () => {
+        dlg.classList.add("hidden");
+        if (typeof onConfirm === "function") onConfirm();
+      };
+      dlg.classList.remove("hidden");
+    }
+
+    function switchView(viewId) {
+      ["viewLobby", "viewStudy", "viewArena", "viewPodium"].forEach(v => {
+        document.getElementById(v).classList.add("hidden");
+      });
+      document.getElementById(viewId).classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function openStudyCards() {
+      filterStudyDeck("all");
+      switchView("viewStudy");
+    }
+
+    function backLobby() {
+      switchView("viewLobby");
+    }
+
+    // =========================================================================
+    // MULAI ARENA KUIS
+    // =========================================================================
+    function launchGame() {
+      const nama = document.getElementById("inpNama").value.trim();
+      const nim = document.getElementById("inpNim").value.trim();
+
+      if (!nama || !nim) {
+        showModal({
+          title: "Isi Identitas Dulu!",
+          body: "Masukkan Nama Lengkap dan NIM Anda sebelum masuk ke arena kuis.",
+          icon: "🪪"
+        });
+        return;
+      }
+
+      if (!/^[0-9A-Za-z.\-\/]+$/.test(nim)) {
+        showModal({
+          title: "Format NIM Kurang Tepat",
+          body: "Pastikan NIM hanya menggunakan huruf, angka, titik, atau tanda hubung.",
+          icon: "⚠️"
+        });
+        return;
+      }
+
+      activeGame = true;
+      gameOver = false;
+      startTimestamp = Date.now();
+      idx = 0;
+      points = 0;
+      streak = 0;
+      bestStreak = 0;
+      fiftyLeft = 1;
+      timePowerLeft = 1;
+      logs.length = 0;
+      essays.essay1 = "";
+      essays.essay2 = "";
+
+      document.getElementById("playerAvatarBadge").textContent = chosenAvatar;
+      document.getElementById("playerTitleLine").textContent = `${nama} (${nim})`;
+      document.getElementById("hudPanel").classList.remove("hidden");
+      initClassRivals();
+      refreshHud();
+      renderStage();
+      switchView("viewArena");
+      runTimer();
+    }
+
+    // =========================================================================
+    // LIVE ARENA LEADERBOARD (MENDUKUNG GOOGLE SHEETS LIVE & SIMULASI KELAS)
+    // =========================================================================
+    let classRivals = [];
+    let remoteScores = [];
+
+    function initClassRivals() {
+      const samplePeers = [
+        { nama: "Alya Rahmadani", nim: "2401001", avatar: "🦉", baseRate: 0.88 },
+        { nama: "Rizky Pratama", nim: "2401008", avatar: "🦁", baseRate: 0.79 },
+        { nama: "Nabila Azzahra", nim: "2401014", avatar: "🐼", baseRate: 0.84 },
+        { nama: "Dimas Saputra", nim: "2401021", avatar: "🐯", baseRate: 0.71 },
+        { nama: "Siti Nurhaliza", nim: "2401029", avatar: "🦅", baseRate: 0.65 }
+      ];
+      classRivals = samplePeers.map(p => ({
+        ...p,
+        score: Math.round(p.baseRate * 12)
+      }));
+      remoteScores = [];
+      refreshLeaderboardData(false);
+    }
+
+    function advanceSimulatedRivals() {
+      const maxSoFar = Math.min(70, Math.max(10, (idx + 1) * 4));
+      classRivals.forEach(r => {
+        if (Math.random() < r.baseRate) {
+          r.score = Math.min(70, Math.min(maxSoFar, r.score + (Math.random() < 0.6 ? 3 : 4)));
+        }
+      });
+    }
+
+    function buildCombinedLeaderboard() {
+      const myName = document.getElementById("inpNama").value.trim() || "Anda";
+      const myNim = document.getElementById("inpNim").value.trim() || "0000";
+
+      const map = new Map();
+      // Masukkan skor dari server Google Sheets jika tersedia
+      remoteScores.forEach(item => {
+        if (item && item.nim) {
+          map.set(String(item.nim), {
+            nama: item.nama || "Peserta",
+            nim: String(item.nim),
+            avatar: item.avatar || "🎓",
+            score: Number(item.skor_objektif) || 0,
+            isMe: String(item.nim) === myNim,
+            source: "live"
+          });
+        }
+      });
+
+      // Jika data live dari server kurang dari 4 peserta, lengkapi dengan simulasi kelas aktif
+      if (map.size < 4) {
+        classRivals.forEach(r => {
+          if (!map.has(r.nim)) {
+            map.set(r.nim, {
+              nama: r.nama,
+              nim: r.nim,
+              avatar: r.avatar,
+              score: r.score,
+              isMe: false,
+              source: "sim"
+            });
+          }
+        });
+      }
+
+      // Selalu perbarui skor peserta saat ini dengan skor real-time terbaru
+      map.set(myNim, {
+        nama: myName,
+        nim: myNim,
+        avatar: chosenAvatar,
+        score: points,
+        isMe: true,
+        source: "me"
+      });
+
+      const list = Array.from(map.values()).sort((a, b) => b.score - a.score || (a.isMe ? -1 : 1));
+      list.forEach((entry, i) => { entry.rank = i + 1; });
+      return list;
+    }
+
+    function updateLiveLeaderboardUI() {
+      const board = buildCombinedLeaderboard();
+      const me = board.find(x => x.isMe);
+      if (me) {
+        document.getElementById("liveRankBadge").textContent = me.rank;
+        const podRankEl = document.getElementById("podRank");
+        if (podRankEl) podRankEl.textContent = `#${me.rank} dari ${board.length}`;
+      }
+
+      const top3 = board.slice(0, 3);
+      const ticker = document.getElementById("liveTickerRow");
+      if (ticker) {
+        ticker.innerHTML = `<span class="text-emerald-400 font-extrabold shrink-0">● LIVE TOP 3:</span>` +
+          top3.map(t => `
+            <span class="px-2 py-0.5 rounded-lg ${t.isMe ? 'bg-amber-400 text-slate-950 font-extrabold' : 'bg-white/10 text-slate-200 font-semibold'}">
+              #${t.rank} ${t.avatar} ${esc(t.nama.split(" ")[0])} (${t.score})
+            </span>
+          `).join("");
+      }
+
+      const finalHost = document.getElementById("finalLeaderboardList");
+      if (finalHost) {
+        finalHost.innerHTML = board.map(row => {
+          const medal = row.rank === 1 ? "🥇" : row.rank === 2 ? "🥈" : row.rank === 3 ? "🥉" : `#${row.rank}`;
+          return `
+            <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl ${row.isMe ? 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-white' : 'bg-white/10 text-white'}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="font-display text-sm w-7 text-center shrink-0">${medal}</span>
+                <span class="text-lg shrink-0">${row.avatar}</span>
+                <div class="truncate">
+                  <div class="text-xs sm:text-sm truncate">${esc(row.nama)} ${row.isMe ? "(Anda)" : ""}</div>
+                  <div class="text-[10px] ${row.isMe ? 'text-slate-800' : 'text-slate-400'}">NIM: ${esc(row.nim)}</div>
+                </div>
+              </div>
+              <div class="font-display text-sm sm:text-base font-bold shrink-0">
+                ${row.score} <span class="text-[11px] font-normal opacity-80">/ 70</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function refreshLeaderboardData(manualClick = false) {
+      if (SHEET_WEB_APP_URL && !SHEET_WEB_APP_URL.includes("TEMPEL_URL")) {
+        fetch(SHEET_WEB_APP_URL)
+          .then(r => r.json())
+          .then(data => {
+            if (Array.isArray(data)) {
+              remoteScores = data;
+              const note = document.getElementById("leaderboardSourceNote");
+              if (note) note.textContent = "✅ Tersinkronisasi langsung dengan data peserta kelas di Google Sheets.";
+              updateLiveLeaderboardUI();
+            }
+          })
+          .catch(() => {
+            updateLiveLeaderboardUI();
+          });
+      } else {
+        updateLiveLeaderboardUI();
+        if (manualClick) {
+          showModal({
+            title: "Klasemen Live Aktif",
+            body: "Posisi peringkat Anda ditampilkan secara langsung! Untuk menyinkronkan skor antarperangkat seluruh mahasiswa secara real-time, tempelkan URL Google Apps Script (doGet & doPost) pada variabel SHEET_WEB_APP_URL.",
+            icon: "📊"
+          });
+        }
+      }
+    }
+
+    function openLiveLeaderboardModal() {
+      updateLiveLeaderboardUI();
+      const board = buildCombinedLeaderboard();
+      const summaryLines = board.slice(0, 6).map(r =>
+        `#${r.rank} ${r.avatar} ${r.nama}${r.isMe ? " (Anda)" : ""} — ${r.score}/70 poin`
+      ).join("  |  ");
+      showModal({
+        title: "Klasemen Sementara Arena",
+        body: summaryLines,
+        icon: "🏆",
+        okText: "Lanjut Bermain"
+      });
+    }
+
+    function refreshHud() {
+      document.getElementById("scoreNum").textContent = points;
+      document.getElementById("streakNum").textContent = streak;
+      const pill = document.getElementById("streakPill");
+      if (streak >= 2) pill.classList.remove("hidden");
+      else pill.classList.add("hidden");
+
+      document.getElementById("puFiftyCount").textContent = fiftyLeft;
+      document.getElementById("puTimeCount").textContent = timePowerLeft;
+      updateLiveLeaderboardUI();
+    }
+
+    // =========================================================================
+    // POWER-UPS INTERAKTIF
+    // =========================================================================
+    function usePowerUpFifty() {
+      const q = quizData[idx];
+      if (locked || fiftyLeft <= 0) return;
+      if (q.type !== "mc" && q.type !== "case") {
+        showModal({
+          title: "Power-Up 50:50",
+          body: "Power-Up 50:50 hanya dapat dipakai pada soal Pilihan Ganda 4 opsi!",
+          icon: "✂️"
+        });
+        return;
+      }
+      fiftyLeft--;
+      playTone("power");
+      refreshHud();
+      document.getElementById("puFiftyBtn").disabled = true;
+
+      // Sembunyikan 2 jawaban salah secara acak
+      const wrongIndices = [0, 1, 2, 3].filter(i => i !== q.answer);
+      wrongIndices.sort(() => Math.random() - 0.5);
+      wrongIndices.slice(0, 2).forEach(wIdx => {
+        const btn = document.getElementById(`tileBtn_${wIdx}`);
+        if (btn) {
+          btn.disabled = true;
+          btn.style.opacity = "0.22";
+        }
+      });
+    }
+
+    function usePowerUpTime() {
+      if (timePowerLeft <= 0 || gameOver) return;
+      timePowerLeft--;
+      timeRemain += 120;
+      playTone("power");
+      refreshHud();
+      paintTimer();
+      document.getElementById("puTimeBtn").disabled = true;
+      showModal({
+        title: "Waktu Bertambah +2 Menit!",
+        body: "Bonus 120 detik berhasil ditambahkan ke pengatur waktu Anda.",
+        icon: "⏳"
+      });
+    }
+
+    // =========================================================================
+    // RENDER SOAL DI PANGGUNG ARENA
+    // =========================================================================
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function renderStage() {
+      locked = false;
+      const q = quizData[idx];
+      const total = quizData.length;
+      document.getElementById("questionCounterLine").textContent = `Tantangan ${idx + 1} dari ${total}`;
+      document.getElementById("arenaBar").style.width = `${Math.round(((idx + 1) / total) * 100)}%`;
+      document.getElementById("feedbackDrawer").classList.add("hidden");
+
+      const canFifty = fiftyLeft > 0 && (q.type === "mc" || q.type === "case");
+      document.getElementById("puFiftyBtn").disabled = !canFifty;
+      document.getElementById("puTimeBtn").disabled = timePowerLeft <= 0;
+
+      const stage = document.getElementById("questionStage");
+      let html = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="bg-violet-100 text-violet-800 font-extrabold text-xs px-3.5 py-1 rounded-full">
+            ${q.tag}
+          </span>
+          <span class="bg-amber-100 text-amber-900 font-display font-bold text-xs sm:text-sm px-3.5 py-1 rounded-full">
+            💎 ${q.points} Poin
+          </span>
+        </div>
+        <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+          ${q.question}
+        </h2>
+      `;
+
+      // 1. Pilihan Ganda & Studi Kasus (4 Kotak Warna-Warni ala Quiz Show)
+      if (q.type === "mc" || q.type === "case") {
+        html += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">`;
+        q.options.forEach((opt, j) => {
+          const st = tileStyles[j];
+          const textColor = j === 2 ? "text-slate-950" : "text-white";
+          html += `
+            <button type="button" id="tileBtn_${j}" onclick="pickTile(${j})"
+              class="btn-3d ${st.bg} ${st.shadow} ${textColor} rounded-2xl p-4 text-left flex items-center gap-3.5 min-h-[76px]">
+              <span class="w-10 h-10 rounded-xl bg-black/20 font-display font-bold text-lg flex items-center justify-center shrink-0">
+                ${st.shape}
+              </span>
+              <span class="text-xs sm:text-sm font-bold leading-snug">${opt}</span>
+            </button>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      // 2. Benar / Salah (2 Tombol Besar)
+      if (q.type === "tf") {
+        html += `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <button type="button" id="tfTile_true" onclick="pickTf(true)"
+              class="btn-3d bg-sky-500 shadow-[0_6px_0_#075985] text-white rounded-2xl p-6 flex flex-col items-center justify-center gap-2">
+              <span class="text-3xl">⭕</span>
+              <span class="font-display text-xl font-bold">BENAR</span>
+            </button>
+            <button type="button" id="tfTile_false" onclick="pickTf(false)"
+              class="btn-3d bg-rose-500 shadow-[0_6px_0_#9f1239] text-white rounded-2xl p-6 flex flex-col items-center justify-center gap-2">
+              <span class="text-3xl">❌</span>
+              <span class="font-display text-xl font-bold">SALAH</span>
+            </button>
+          </div>
+        `;
+      }
+
+      // 3. Pilihan Ganda Kompleks (Multi-Select)
+      if (q.type === "multi") {
+        html += `<p class="text-xs font-extrabold text-violet-700">Centang SEMUA pernyataan yang benar, lalu tekan Kunci Jawaban:</p><div class="space-y-2.5">`;
+        q.options.forEach((opt, j) => {
+          html += `
+            <label id="mBox_${j}" class="flex items-center gap-3.5 p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:border-violet-400 cursor-pointer transition">
+              <input type="checkbox" name="mCheck" value="${j}" class="w-5 h-5 accent-violet-600 rounded">
+              <span class="text-xs sm:text-sm font-bold text-slate-800">${opt}</span>
+            </label>
+          `;
+        });
+        html += `</div>
+          <button type="button" id="mSubmitBtn" onclick="checkMulti()"
+            class="btn-3d bg-violet-600 text-white font-display font-bold px-6 py-3.5 rounded-2xl text-sm shadow-[0_5px_0_#4c1d95]">
+            ✓ KUNCI JAWABAN SAYA
+          </button>`;
+      }
+
+      // 4. Menjodohkan
+      if (q.type === "match") {
+        html += `<div class="space-y-3">`;
+        q.pairs.forEach((pair, j) => {
+          html += `
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center bg-violet-50/70 border-2 border-violet-200 p-3.5 rounded-2xl">
+              <div class="md:col-span-4 font-display font-bold text-sm sm:text-base text-violet-950 flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-violet-600 text-white text-xs flex items-center justify-center">${j + 1}</span>
+                <span>${pair[0]}</span>
+              </div>
+              <div class="md:col-span-8">
+                <select id="matchDrop_${j}" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-violet-300 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none">
+                  <option value="">-- Pilih pasangan pengertian --</option>
+                  ${q.options.map((o, k) => `<option value="${k}">${o}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>
+          <button type="button" id="matchSubmitBtn" onclick="checkMatch()"
+            class="btn-3d bg-violet-600 text-white font-display font-bold px-6 py-3.5 rounded-2xl text-sm shadow-[0_5px_0_#4c1d95]">
+            ✓ PERIKSA PASANGAN
+          </button>`;
+      }
+
+      // 5. Klasifikasi
+      if (q.type === "classify") {
+        html += `<div class="space-y-3">`;
+        q.items.forEach((item, j) => {
+          html += `
+            <div class="bg-sky-50/70 border-2 border-sky-200 p-3.5 rounded-2xl space-y-2">
+              <div class="text-xs sm:text-sm font-bold text-slate-800">${j + 1}. ${item}</div>
+              <select id="clsDrop_${j}" class="w-full sm:w-72 px-3.5 py-2 rounded-xl border-2 border-sky-300 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none">
+                <option value="">-- Pilih landasan --</option>
+                ${q.categories.map((c, k) => `<option value="${k}">${c}</option>`).join("")}
+              </select>
+            </div>
+          `;
+        });
+        html += `</div>
+          <button type="button" id="clsSubmitBtn" onclick="checkClassify()"
+            class="btn-3d bg-violet-600 text-white font-display font-bold px-6 py-3.5 rounded-2xl text-sm shadow-[0_5px_0_#4c1d95]">
+            ✓ PERIKSA KLASIFIKASI
+          </button>`;
+      }
+
+      // 6. Isian Singkat
+      if (q.type === "fill") {
+        html += `
+          <div class="space-y-3">
+            <input type="text" id="fillText" placeholder="Ketik satu kata istilah yang tepat..." autocomplete="off"
+              onkeydown="if(event.key==='Enter') checkFill()"
+              class="w-full px-4 py-3.5 rounded-2xl border-2 border-violet-300 text-base font-bold text-slate-900 focus:outline-none focus:border-violet-600">
+            <button type="button" id="fillSubmitBtn" onclick="checkFill()"
+              class="btn-3d bg-violet-600 text-white font-display font-bold px-6 py-3.5 rounded-2xl text-sm shadow-[0_5px_0_#4c1d95]">
+              ✓ KIRIM JAWABAN
+            </button>
+          </div>
+        `;
+      }
+
+      // 7. Esai Refleksi
+      if (q.type === "essay") {
+        const draft = essays[q.id] || "";
+        const wc = draft.trim() ? draft.trim().split(/\s+/).length : 0;
+        const isFinal = idx === quizData.length - 1;
+        html += `
+          <div class="space-y-4">
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 text-xs sm:text-sm text-slate-800 font-semibold leading-relaxed">
+              ${q.prompt}
+            </div>
+            <textarea id="essayBox" rows="5" placeholder="Tuliskan analisis argumentatif Anda di sini..."
+              oninput="onEssayInput('${q.id}', this.value)"
+              class="w-full p-4 rounded-2xl border-2 border-slate-300 text-xs sm:text-sm leading-relaxed focus:outline-none focus:border-violet-600">${esc(draft)}</textarea>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span id="wordCountLbl" class="text-xs font-extrabold text-slate-500">${wc} kata ditulis</span>
+              <button type="button" onclick="submitEssay('${q.id}')"
+                class="btn-3d bg-emerald-500 text-white font-display font-bold px-6 py-3.5 rounded-2xl text-sm shadow-[0_5px_0_#047857]">
+                ${isFinal ? "🏆 SELESAIKAN & LIHAT SKOR" : "SIMPAN & LANJUT ESAI 2 →"}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      stage.innerHTML = html;
+    }
+
+    // =========================================================================
+    // LOGIKA CEK JAWABAN & UMPAN BALIK INSTAN
+    // =========================================================================
+    function showResultDrawer({ correct, earned, userAns, rightAns, explain }) {
+      locked = true;
+      const q = quizData[idx];
+
+      if (correct) {
+        streak++;
+        if (streak > bestStreak) bestStreak = streak;
+        playTone("win");
+        fireConfetti();
+      } else {
+        streak = 0;
+        playTone("lose");
+        const stg = document.getElementById("questionStage");
+        stg.classList.add("anim-shake");
+        setTimeout(() => stg.classList.remove("anim-shake"), 420);
+      }
+
+      points = Math.round((points + earned) * 100) / 100;
+      advanceSimulatedRivals();
+      refreshHud();
+
+      logs.push({
+        no: idx + 1,
+        tag: q.tag,
+        question: q.question,
+        correct,
+        earned,
+        max: q.points,
+        userAns,
+        rightAns,
+        explain
+      });
+
+      const drawer = document.getElementById("feedbackDrawer");
+      const iconBox = document.getElementById("fbIconBox");
+      const title = document.getElementById("fbMainTitle");
+      const ptsTxt = document.getElementById("fbPointsText");
+      const note = document.getElementById("fbNoteBox");
+
+      drawer.classList.remove("hidden", "bg-emerald-500", "border-emerald-300", "text-white", "bg-rose-600", "border-rose-300");
+
+      if (correct) {
+        drawer.classList.add("bg-emerald-500", "border-emerald-300", "text-white");
+        iconBox.textContent = streak >= 3 ? "🔥" : "🎉";
+        title.textContent = streak >= 3 ? `COMBO ${streak}x! JAWABAN TEPAT!` : "MANTAP! JAWABAN BENAR!";
+        ptsTxt.textContent = `+${earned} Poin diperoleh • Streak ${streak}x`;
+      } else {
+        drawer.classList.add("bg-rose-600", "border-rose-300", "text-white");
+        iconBox.textContent = "💡";
+        title.textContent = earned > 0 ? "HAMPIR SEMPURNA!" : "UPS, KURANG TEPAT!";
+        ptsTxt.textContent = `+${earned} dari ${q.points} Poin • Kunci: ${rightAns}`;
+      }
+
+      note.innerHTML = `<strong>Penjelasan:</strong> ${explain}`;
+      drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function pickTile(choice) {
+      if (locked) return;
+      const q = quizData[idx];
+      const ok = choice === q.answer;
+
+      q.options.forEach((_, j) => {
+        const b = document.getElementById(`tileBtn_${j}`);
+        b.disabled = true;
+        if (j === q.answer) {
+          b.style.opacity = "1";
+          b.classList.add("ring-4", "ring-emerald-300");
+        } else if (j === choice && !ok) {
+          b.style.opacity = "0.75";
+          b.classList.add("ring-4", "ring-white");
+        } else {
+          b.style.opacity = "0.3";
+        }
+      });
+
+      showResultDrawer({
+        correct: ok,
+        earned: ok ? q.points : 0,
+        userAns: q.options[choice],
+        rightAns: q.options[q.answer],
+        explain: q.explain
+      });
+    }
+
+    function pickTf(val) {
+      if (locked) return;
+      const q = quizData[idx];
+      const ok = val === q.answer;
+
+      ["true", "false"].forEach(k => {
+        const b = document.getElementById(`tfTile_${k}`);
+        b.disabled = true;
+        const boolK = k === "true";
+        if (boolK === q.answer) b.classList.add("ring-4", "ring-emerald-300");
+        else b.style.opacity = "0.3";
+      });
+
+      showResultDrawer({
+        correct: ok,
+        earned: ok ? q.points : 0,
+        userAns: val ? "Benar" : "Salah",
+        rightAns: q.answer ? "Benar" : "Salah",
+        explain: q.explain
+      });
+    }
+
+    function checkMulti() {
+      if (locked) return;
+      const picked = Array.from(document.querySelectorAll('input[name="mCheck"]:checked')).map(x => Number(x.value));
+      if (picked.length === 0) {
+        showModal({ title: "Pilih Dulu!", body: "Centang minimal satu pernyataan sebelum menekan Kunci Jawaban.", icon: "☑️" });
+        return;
+      }
+      const q = quizData[idx];
+      const ok = q.answer.length === picked.length && q.answer.every(v => picked.includes(v));
+      document.getElementById("mSubmitBtn").disabled = true;
+
+      q.options.forEach((_, j) => {
+        const box = document.getElementById(`mBox_${j}`);
+        if (q.answer.includes(j)) box.classList.add("border-emerald-500", "bg-emerald-50");
+        else if (picked.includes(j)) box.classList.add("border-rose-500", "bg-rose-50");
+      });
+
+      showResultDrawer({
+        correct: ok,
+        earned: ok ? q.points : 0,
+        userAns: picked.map(i => q.options[i]).join("; "),
+        rightAns: q.answer.map(i => q.options[i]).join("; "),
+        explain: q.explain
+      });
+    }
+
+    function checkMatch() {
+      if (locked) return;
+      const q = quizData[idx];
+      const vals = q.pairs.map((_, j) => document.getElementById(`matchDrop_${j}`).value);
+      if (vals.some(v => v === "")) {
+        showModal({ title: "Belum Lengkap!", body: "Pasangkan ketiga istilah terlebih dahulu.", icon: "🔗" });
+        return;
+      }
+      document.getElementById("matchSubmitBtn").disabled = true;
+      let hits = 0;
+      q.pairs.forEach((p, j) => {
+        const sel = document.getElementById(`matchDrop_${j}`);
+        sel.disabled = true;
+        if (Number(vals[j]) === q.options.indexOf(p[1])) {
+          hits++;
+          sel.classList.add("border-emerald-500", "bg-emerald-50");
+        } else {
+          sel.classList.add("border-rose-500", "bg-rose-50");
+        }
+      });
+
+      const earned = Math.round(q.points * (hits / q.pairs.length) * 100) / 100;
+      showResultDrawer({
+        correct: hits === q.pairs.length,
+        earned,
+        userAns: `${hits}/${q.pairs.length} pasangan tepat`,
+        rightAns: q.pairs.map(p => `${p[0]} → ${p[1]}`).join(" | "),
+        explain: q.explain
+      });
+    }
+
+    function checkClassify() {
+      if (locked) return;
+      const q = quizData[idx];
+      const vals = q.items.map((_, j) => document.getElementById(`clsDrop_${j}`).value);
+      if (vals.some(v => v === "")) {
+        showModal({ title: "Belum Lengkap!", body: "Pilih kategori untuk keempat pernyataan terlebih dahulu.", icon: "🗂️" });
+        return;
+      }
+      document.getElementById("clsSubmitBtn").disabled = true;
+      let hits = 0;
+      q.answers.forEach((ans, j) => {
+        const sel = document.getElementById(`clsDrop_${j}`);
+        sel.disabled = true;
+        if (Number(vals[j]) === ans) {
+          hits++;
+          sel.classList.add("border-emerald-500", "bg-emerald-50");
+        } else {
+          sel.classList.add("border-rose-500", "bg-rose-50");
+        }
+      });
+
+      const earned = Math.round(q.points * (hits / q.answers.length) * 100) / 100;
+      showResultDrawer({
+        correct: hits === q.answers.length,
+        earned,
+        userAns: `${hits}/${q.answers.length} kategori tepat`,
+        rightAns: q.answers.map((a, j) => `No.${j + 1}: ${q.categories[a]}`).join(" | "),
+        explain: q.explain
+      });
+    }
+
+    function checkFill() {
+      if (locked) return;
+      const inp = document.getElementById("fillText");
+      const raw = inp.value.trim();
+      if (!raw) {
+        showModal({ title: "Ketik Istilah Dulu!", body: "Isi jawaban singkat Anda pada kotak yang tersedia.", icon: "✍️" });
+        return;
+      }
+      const q = quizData[idx];
+      const norm = raw.toLowerCase().replace(/[.,!?]+$/g, "");
+      const ok = q.accepted.includes(norm);
+
+      inp.disabled = true;
+      document.getElementById("fillSubmitBtn").disabled = true;
+      inp.classList.add(ok ? "border-emerald-500" : "border-rose-500", ok ? "bg-emerald-50" : "bg-rose-50");
+
+      showResultDrawer({
+        correct: ok,
+        earned: ok ? q.points : 0,
+        userAns: raw,
+        rightAns: q.accepted[0].charAt(0).toUpperCase() + q.accepted[0].slice(1),
+        explain: q.explain
+      });
+    }
+
+    function onEssayInput(id, text) {
+      essays[id] = text;
+      const wc = text.trim() ? text.trim().split(/\s+/).length : 0;
+      document.getElementById("wordCountLbl").textContent = `${wc} kata ditulis`;
+    }
+
+    function submitEssay(id) {
+      const val = document.getElementById("essayBox").value.trim();
+      essays[id] = val;
+      if (!val) {
+        showModal({
+          title: "Esai Masih Kosong",
+          body: "Yakin ingin melanjutkan tanpa mengisi jawaban esai ini?",
+          icon: "⚠️",
+          okText: "Ya, Lanjutkan",
+          cancelText: "Isi Esai",
+          hasCancel: true,
+          onConfirm: () => nextChallenge()
+        });
+        return;
+      }
+      nextChallenge();
+    }
+
+    function nextChallenge() {
+      if (idx < quizData.length - 1) {
+        idx++;
+        renderStage();
+      } else {
+        completeArena();
+      }
+    }
+
+    // =========================================================================
+    // TIMER & ANTI PINDAH TAB
+    // =========================================================================
+    function runTimer() {
+      paintTimer();
+      clearInterval(timerHandle);
+      timerHandle = setInterval(() => {
+        timeRemain--;
+        paintTimer();
+        if (timeRemain <= 0) {
+          clearInterval(timerHandle);
+          completeArena();
+        }
+      }, 1000);
+    }
+
+    function paintTimer() {
+      const m = Math.floor(Math.max(0, timeRemain) / 60);
+      const s = Math.max(0, timeRemain) % 60;
+      document.getElementById("timerNum").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && activeGame && !gameOver) {
+        tabAlerts++;
+        if (tabAlerts <= 3) {
+          showModal({
+            title: `Peringatan Fokus (${tabAlerts}/3)`,
+            body: "Anda terdeteksi keluar dari tab kuis! Tetap berada di halaman ini sampai kuis selesai.",
+            icon: "🚨"
+          });
+        } else {
+          completeArena();
+        }
+      }
+    });
+
+    // =========================================================================
+    // PODIUM & EKSPOR BUKTI HASIL
+    // =========================================================================
+    function completeArena() {
+      if (gameOver) return;
+      gameOver = true;
+      activeGame = false;
+      clearInterval(timerHandle);
+
+      playTone("fanfare");
+      fireConfetti();
+      document.getElementById("hudPanel").classList.add("hidden");
+
+      const nama = document.getElementById("inpNama").value.trim();
+      const nim = document.getElementById("inpNim").value.trim();
+      const elapsed = Math.max(1, Math.round((Date.now() - startTimestamp) / 1000));
+
+      finalSummary = {
+        waktu: new Date().toISOString(),
+        nama,
+        nim,
+        avatar: chosenAvatar,
+        skor_objektif: points,
+        maksimal_objektif: 70,
+        rekor_streak: bestStreak,
+        essay1: essays.essay1 || "",
+        essay2: essays.essay2 || "",
+        peringatan_tab: tabAlerts,
+        waktu_pengerjaan: elapsed
+      };
+
+      document.getElementById("podiumAvatar").textContent = chosenAvatar;
+      document.getElementById("podiumHeadline").textContent =
+        points >= 55 ? `Hebat Sekali, ${nama}!` : `Tantangan Selesai, ${nama}!`;
+      document.getElementById("podiumMeta").textContent =
+        `NIM: ${nim} • Waktu: ${Math.floor(elapsed / 60)}m ${elapsed % 60}d`;
+      document.getElementById("podScore").textContent = `${points}/70`;
+      document.getElementById("podStreak").textContent = `Rekor Streak: ${bestStreak}x`;
+
+      updateLiveLeaderboardUI();
+      populateReviews();
+      switchView("viewPodium");
+      sendToSheet(finalSummary);
+    }
+
+    function sendToSheet(data) {
+      const banner = document.getElementById("syncStatusBanner");
+      if (!SHEET_WEB_APP_URL || SHEET_WEB_APP_URL.includes("TEMPEL_URL")) {
+        banner.textContent = "ℹ️ Hasil tersimpan di browser. Klik 'Unduh Bukti Hasil (.txt)' untuk arsip Anda.";
+        return;
+      }
+      banner.textContent = "⏳ Mengirim rekap skor ke spreadsheet dosen...";
+      fetch(SHEET_WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(data)
+      })
+        .then(() => { banner.textContent = "✅ Data hasil kuis berhasil dikirim ke Google Sheets!"; })
+        .catch(() => { banner.textContent = "⚠️ Gagal kirim otomatis. Silakan unduh file bukti (.txt) Anda."; });
+    }
+
+    function populateReviews() {
+      const host = document.getElementById("reviewCardsHost");
+      let html = logs.map(item => `
+        <div class="p-4 rounded-2xl border-2 ${item.correct ? 'bg-emerald-50 border-emerald-300' : 'bg-rose-50 border-rose-300'} space-y-1.5 text-xs sm:text-sm">
+          <div class="flex items-center justify-between gap-2">
+            <strong class="text-slate-900">Soal ${item.no} • ${item.tag}</strong>
+            <span class="font-display font-bold px-2.5 py-0.5 rounded-full text-xs text-white ${item.correct ? 'bg-emerald-600' : 'bg-rose-600'}">
+              +${item.earned}/${item.max}
+            </span>
+          </div>
+          <p class="font-bold text-slate-800">${item.question}</p>
+          <div class="text-xs text-slate-600"><strong>Jawaban Anda:</strong> ${esc(item.userAns)}</div>
+          <div class="text-xs text-emerald-900"><strong>Kunci Jawaban:</strong> ${esc(item.rightAns)}</div>
+          <div class="text-xs text-slate-700 bg-white/80 p-2.5 rounded-xl">💡 ${item.explain}</div>
+        </div>
+      `).join("");
+
+      html += `
+        <div class="p-4 rounded-2xl border-2 border-violet-300 bg-violet-50 space-y-2 text-xs sm:text-sm">
+          <strong class="text-violet-950">Refleksi Esai 1:</strong>
+          <p class="text-slate-700 whitespace-pre-line">${esc(essays.essay1 || "(Tidak diisi)")}</p>
+          <strong class="text-violet-950 block pt-2">Refleksi Esai 2:</strong>
+          <p class="text-slate-700 whitespace-pre-line">${esc(essays.essay2 || "(Tidak diisi)")}</p>
+        </div>
+      `;
+      host.innerHTML = html;
+    }
+
+    function toggleReviewList() {
+      const box = document.getElementById("reviewContainer");
+      box.classList.toggle("hidden");
+      if (!box.classList.contains("hidden")) box.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function exportTxtReceipt() {
+      if (!finalSummary) return;
+      const content = [
+        "=========================================================",
+        "BUKTI HASIL ARENA KUIS PANCASILA",
+        "=========================================================",
+        `Nama Lengkap   : ${finalSummary.nama} (${finalSummary.avatar})`,
+        `NIM            : ${finalSummary.nim}`,
+        `Waktu Selesai  : ${new Date(finalSummary.waktu).toLocaleString("id-ID")}`,
+        `Skor Objektif  : ${finalSummary.skor_objektif} / 70`,
+        `Rekor Streak   : ${finalSummary.rekor_streak}x beruntun`,
+        `Peringatan Tab : ${finalSummary.peringatan_tab} kali`,
+        "---------------------------------------------------------",
+        "ESAI 1:",
+        finalSummary.essay1 || "(Tidak diisi)",
+        "---------------------------------------------------------",
+        "ESAI 2:",
+        finalSummary.essay2 || "(Tidak diisi)",
+        "========================================================="
+      ].join("\n");
+
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Hasil_Arena_Pancasila_${finalSummary.nim}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    window.onload = function () {
+      initAvatars();
+    };
+  </script>
+</body>
+</html>
